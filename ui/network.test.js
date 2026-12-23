@@ -29,7 +29,7 @@ function provider(){
 }
 test('add missing SP network, switch and send exact native value',async()=>{
   const w=provider()
-  assert.equal(await send(sp,w,from,()=>w.protected=true),hash)
+  assert.equal(await send(sp,w,from,()=>{},()=>w.protected=true),hash)
   assert.equal(w.chain,'0x133a4')
   assert.deepEqual(w.metadata,{chainId:'0x133a4',chainName:'Stapleport Testnet',
     nativeCurrency:{name:'Stapleport USD',symbol:'USDSP',decimals:18},
@@ -38,7 +38,7 @@ test('add missing SP network, switch and send exact native value',async()=>{
 })
 test('refuse a chain change during checkout',async()=>{
   const w=provider()
-  await assert.rejects(send(sp,w,from,()=>{w.protected=true;w.chain='0x38'}),/Verification failed/)
+  await assert.rejects(send(sp,w,from,()=>{w.protected=true;w.chain='0x38'},()=>assert.fail('marked without sending')),/Verification failed/)
   assert.equal(w.tx,undefined)
 })
 test('no faucet or automatic payment on BSC',async()=>{

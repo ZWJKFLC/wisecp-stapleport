@@ -1,12 +1,16 @@
 # Stapleport Collect for WISECP
 
-**0.1.0 preview · Stapleport Testnet only · independent integration by ZWJKFLC**
+**0.1.1 preview · Stapleport Testnet only · independent integration by ZWJKFLC**
 
 Try a one-time USD checkout with free USDSP on chain 78756. This preview leaves the bill unpaid. It cannot settle invoices, activate hosting, add credit, renew services or accept real funds. Use an isolated staging site with provisioning, fulfillment and outgoing mail disabled.
 
 ## What has been verified
 
-The module targets the WISECP 5 [payment gateway contract](https://dev.wisecp.com/en/writing-a-payment-gateway). A PHP fixture supplied the documented checkout methods and parameters. Chrome completed a [1.17 USDSP test transfer](https://blockscan-test.stapleport.com/tx/0x25f0f282df0280a2947d1468488e95f5412a1bd88941c3760a3d7b417a829602) through the bundled checkout against the public Collect API and Stapleport Testnet. The receipt stayed confirmed after reload. WISECP installation, settings persistence, checkout rendering and invoice state still need verification on a licensed host.
+The module targets the WISECP 5 [payment gateway contract](https://dev.wisecp.com/en/writing-a-payment-gateway). A PHP fixture supplied the documented checkout methods and parameters. In the 0.1.0 preview, Chrome completed a [1.17 USDSP test transfer](https://blockscan-test.stapleport.com/tx/0x25f0f282df0280a2947d1468488e95f5412a1bd88941c3760a3d7b417a829602) through the bundled checkout against the public Collect API and Stapleport Testnet. The receipt stayed confirmed after reload. WISECP installation, settings persistence, checkout rendering and invoice state still need verification on a licensed host.
+
+## Upgrade from 0.1.0
+
+Pause test checkouts, back up the private directory including any SQLite sidecar files, then replace both installed folders. Keep the same `SP_WISECP_DIR` and existing settings. Clear cached pages and refresh old tabs. The ledger adds an archive table on first use. The new tests use simulated API, RPC and wallet responses.
 
 ## Install on staging
 
@@ -17,9 +21,16 @@ The module targets the WISECP 5 [payment gateway contract](https://dev.wisecp.co
 
 ## Verification and limits
 
-The amount comes from the WISECP checkout total at a test ratio of 1 USDSP per USD. SQLite binds one checkout ID to one amount, treasury, private link and random channel. Opening the link starts a Collect order. The server verifies the pinned chain and contract, destination, asset, order terms, baseline and exact increase at a finalized block. It records `test_paid` locally once. Repeated checks reuse that state. All gateway callbacks return an error.
+The amount comes from the WISECP checkout total at a test ratio of 1 USDSP per USD. SQLite binds each attempt to a checkout ID, amount, treasury, private link and random channel. Opening the link starts a Collect order. The server verifies the pinned chain and contract, destination, asset, order terms, baseline and exact increase at a finalized block. It records `test_paid` locally once. Repeated checks reuse that state. All gateway callbacks return an error.
 
-The link expires after 15 minutes if never opened. Once opened, the Collect deadline applies. The browser polls while open. For changed checkouts, late or partial payments, excess funds or verification failures, stop and inspect the test order before any further action. Never resend based on a timeout. Use a fresh checkout for another test. The link represents a snapshot and can remain usable after WISECP changes or cancels the checkout. There is no live invoice synchronization, background worker or refund processing.
+## Changed or expired checkouts
+
+- If the amount or treasury changes before the link is opened, reload the WISECP checkout to obtain a new link. Unused links expire after 15 minutes. Previous links are retired and preserved in the private `archived_attempts` table.
+- For an opened link, changing the amount or treasury on a supported USD checkout pauses payment when WISECP next renders this module. Wait until at least two minutes after the Collect deadline and reload the WISECP checkout. A new link requires a verified expired order, a finalized block at or after the deadline and no evidence of a transfer.
+- If a transfer was seen, checks fail or the order needs review, inspect the original test transaction before doing anything else. Keep the ledger. Never resend based on a timeout or delete an entry to force a retry.
+- Use one tab and one browser. Browsers supporting Web Locks coordinate submissions across tabs. A rejected wallet request can be retried after checking the order. An unknown broadcast stays blocked. Transfers from another device or a previously copied address cannot be prevented.
+
+The browser polls while open. There is no live invoice synchronization, background worker or refund processing. Closing or changing an invoice outside this module can leave its test link active until the deadline. Always verify the test details before sending.
 
 ## Privacy and removal
 
@@ -29,6 +40,6 @@ To remove the preview, disable the method and remove the two installed folders. 
 
 ## Build and support
 
-The prebuilt checkout is included. To rebuild with Node.js 24, run `npm ci && npm test && npm run build` in `ui/`. See LICENSE for GPL version 2, LICENSE-ISC for reused Collect code and THIRD_PARTY.txt for dependency notices.
+The prebuilt checkout is included. From the source repository, run `php tests/run.php` for the offline ledger and host fixture tests. To check an extracted package, pass the path to its root as the first argument. To rebuild with Node.js 24, run `npm ci && npm test && npm run build` in `ui/`. See LICENSE for GPL version 2, LICENSE-ISC for reused Collect code and THIRD_PARTY.txt for dependency notices.
 
 Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep private keys, recovery phrases, checkout links and customer details private.

@@ -36,6 +36,9 @@ class Stapleport extends PaymentGatewayModule
             $label = htmlspecialchars($this->lang['open'] ?? 'Try free USDSP · no settlement', ENT_QUOTES, 'UTF-8');
             return '<a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="/stapleport-test/checkout.html#'
                 . $cap . '">' . $label . '</a>';
+        } catch (Stapleport\Wise\CheckoutPaused) {
+            return '<p>' . htmlspecialchars($this->lang['paused'] ?? 'Test checkout changed. Check the earlier test transfer before retrying.',
+                ENT_QUOTES, 'UTF-8') . '</p>';
         } catch (Throwable) {
             return '';
         }

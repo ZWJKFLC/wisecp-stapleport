@@ -2,7 +2,7 @@
 return [
     'meta' => [
         'name' => 'Stapleport Testnet',
-        'version' => '0.1.0',
+        'version' => '0.1.1',
         'icon_type' => 'font',
         'icon' => 'bi bi-wallet2',
         'card-storage-supported' => false,

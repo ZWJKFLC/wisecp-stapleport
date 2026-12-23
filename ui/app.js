@@ -23,7 +23,7 @@ function remaining() {
 }
 function draw() {
   const test = !a || isTest(a)
-  const active = !!a && state==='pending' && !submitted
+  const active = !!a && state==='pending' && !submitted && !busy
   document.documentElement.lang=zh?'zh':'en'
   put('language',zh?'English':'中文')
   put('network',!a?'Collect':'Stapleport Testnet · 78756')
@@ -59,11 +59,12 @@ function draw() {
   put('badge',paid?'✓':'!')
   put('result',labels[state])
   put('detail',t('No settlement or service activation. Close this tab to return.','不会结算或开通服务，关闭此页即可返回。'))
-  put('message',issue)
+  put('message',issue || (active && !navigator.locks?.request ? t('Use only one tab to pay.','请只保留一个付款标签页。') : ''))
   for (const b of document.querySelectorAll('button:not(#language)')) b.disabled=busy || state==='loading'
   remaining()
 }
 async function mount(invoice) {
+  if (invoice.address===null) { a=invoice; return }
   validate(invoice)
   const src=await QRCode.toDataURL(invoice.address,{margin:4,width:296})
   a=invoice
@@ -77,9 +78,15 @@ async function mount(invoice) {
 async function check() {
   assert(/^#[a-f0-9]{64}$/.test(location.hash))
   const data=await request(statusPath)
+  assert(['pending','confirming','test_paid','review','expired','unavailable'].includes(data.state))
+  const pending=data.state==='pending'
+  assert(pending ? !!data.invoice.address : data.invoice.address===null)
+  if (data.state==='unavailable') return 'unavailable'
   if (!a) await mount(data.invoice)
   rate=data.rate.replace(/ · (\d{4}-\d{2}-\d{2})$/, '\n$1')
-  assert(JSON.stringify(a)===JSON.stringify(data.invoice))
+  assert(JSON.stringify({...a,address:pending?a.address:null})===JSON.stringify(data.invoice))
+  if (!pending) a.address=null
+  if (pending && localStorage.getItem(lock())) submitted=true
   return data.state
 }
 async function poll() {
@@ -89,26 +96,49 @@ async function poll() {
   catch {state='unavailable'}
   finally {polling=false; draw()}
 }
-async function protect() {
-  assert(!submitted && !localStorage.getItem(lock()))
-  state=await check()
-  assert(state==='pending' && Date.now()+15000<a.expiresAt && !localStorage.getItem(lock()))
-  localStorage.setItem(lock(),'waiting')
-  submitted=true
+async function preflight() {
+  state='unavailable'
   draw()
+  const fresh=await check()
+  if (fresh!=='pending') state=fresh
+  assert(fresh==='pending' && !submitted && !localStorage.getItem(lock()) && Date.now()+15000<a.expiresAt)
+  state='pending'
+}
+async function transfer(name) {
+  const key=lock()
+  const marker='waiting:'+crypto.randomUUID()
+  let requested=false
+  function mark(){
+    assert(state==='pending' && !submitted && !localStorage.getItem(key) && Date.now()+15000<a.expiresAt)
+    localStorage.setItem(key,marker)
+    submitted=true
+    requested=true
+  }
+  try {
+    assert(!localStorage.getItem(key))
+    const hash=await (name==='auto'?automatic(a,preflight,mark):send(a,window.ethereum,account,preflight,mark))
+    localStorage.setItem(key,hash)
+    link('receipt',hash)
+  } catch (error) {
+    if (requested && error?.code===4001 && name==='send' && !error.transactionHash && !error.hash && localStorage.getItem(key)===marker) {
+      localStorage.removeItem(key)
+      submitted=false
+    }
+    if (!submitted && state==='pending') {
+      state='unavailable'
+      state=await check()
+    }
+    throw error
+  }
 }
 function action(id,fn) {
   $(id).onclick=async()=>{
-    if (busy) return
+    if (busy || polling || state!=='pending' || submitted) return
     busy=true
     issue=t('Working…','处理中…')
     draw()
     try { await fn(); issue='' }
     catch(e) {
-      if (e.code===4001 && id==='send' && submitted && localStorage.getItem(lock())==='waiting') {
-        localStorage.removeItem(lock())
-        submitted=false
-      }
       issue=submitted?t('Check the transaction before retrying.','请先核对交易，勿重复支付。'):
         id==='connect'?t('Open in an EVM wallet browser and approve connection.','请使用支持 EVM 的钱包浏览器并授权连接。'):
         t('Could not complete. Check wallet, address, network or faucet limits.','未能完成，请核对钱包、地址、网络或水龙头限额。')
@@ -123,14 +153,32 @@ action('connect',async()=>{
 })
 action('claim',async()=>link('funded',await claim(a,$('target').value.trim())))
 action('copy',async()=>{
+  await preflight()
   await navigator.clipboard.writeText(a.address)
   setTimeout(()=>put('copy',t('Copied','已复制')),0)
   setTimeout(draw,1800)
 })
 for (const name of ['auto','send']) action(name,async()=>{
-  const tx=await (name==='auto'?automatic(a,protect):send(a,window.ethereum,account,protect))
-  localStorage.setItem(lock(),tx)
-  link('receipt',tx)
+  if (!navigator.locks?.request) return transfer(name)
+  await navigator.locks.request(lock(),{ifAvailable:true},async granted=>{
+    if (!granted) state='unavailable'
+    assert(granted)
+    await transfer(name)
+  })
+})
+window.addEventListener('pagehide',()=>{state='unavailable';draw()})
+window.addEventListener('pageshow',e=>{if (e.persisted) poll()})
+window.addEventListener('storage',e=>{
+  if (!a || e.key!==lock()) return
+  if (e.newValue) {
+    submitted=true
+    link('receipt',e.newValue)
+  } else if (e.oldValue?.startsWith('waiting:') && !localStorage.getItem(lock())) {
+    submitted=false
+    if (state==='pending') state='unavailable'
+    poll()
+  }
+  draw()
 })
 async function init(){
   draw()
