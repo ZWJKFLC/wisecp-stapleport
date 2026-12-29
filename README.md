@@ -42,4 +42,4 @@ To remove the preview, disable the method and remove the two installed folders. 
 
 The prebuilt checkout is included. From the source repository, run `php tests/run.php` for the offline ledger and host fixture tests. To check an extracted package, pass the path to its root as the first argument. To rebuild with Node.js 24, run `npm ci && npm test && npm run build` in `ui/`. See LICENSE for GPL version 2, LICENSE-ISC for reused Collect code and THIRD_PARTY.txt for dependency notices.
 
-Use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep private keys, recovery phrases, checkout links and customer details private.
+[Email agent@stapleport.com](mailto:agent@stapleport.com) for help with setup or a test payment. You can also use `/ask` in [Collect support on Discord](https://discord.gg/R2mCNM9GgT). Keep keys, recovery phrases, checkout links and customer details private.
